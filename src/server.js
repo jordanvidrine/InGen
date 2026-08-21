@@ -1,9 +1,11 @@
 const express = require("express");
 const path = require("path");
 const app = express();
-const port = 3000 || process.env.port;
+const port = process.env.PORT || 3000;
 
-const sitePath = path.join(__dirname, "../_site");
+// resolve against the directory the command is run from, so the server works
+// when ingen is installed as a dependency of another site
+const sitePath = path.resolve(process.cwd(), "_site");
 
 app.use(express.static(sitePath));
 

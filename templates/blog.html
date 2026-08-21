@@ -10,8 +10,8 @@
     <div class="posts">
       {{#posts}}
       <div class="post">
-        <h2>{{data.title}}</h2>
-        <p style="fontsize: 10px">Written on {{data.date}}</p>
+        <h2><a href="{{data.href}}">{{data.title}}</a></h2>
+        <p style="fontsize: 10px">Written on {{data.formattedDate}}</p>
         <div class="post-content">{{content}}</div>
       </div>
       {{/posts}}
