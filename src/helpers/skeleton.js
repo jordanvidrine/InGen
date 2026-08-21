@@ -1,6 +1,9 @@
 const fs = require("fs-extra");
 
 module.exports = skeleton = async function () {
+  // assets are optional - a site without a content/assets directory still builds
+  if (!fs.existsSync("./content/assets")) return;
+
   // get contents of the asset folder in content directory
   let contentAssets = fs.readdirSync(`./content/assets/`);
 

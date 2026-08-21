@@ -1,20 +1,51 @@
 # InGen
-A very basic and minimal static site generator built with NodeJS. The templating engine used is [Mustache](https://www.npmjs.com/package/mustache), as well as [Markdown-it](https://www.npmjs.com/package/markdown-it) for markdown to html conversion.
+A very basic and minimal static site generator built with NodeJS. The templating engine used is [Mustache](https://www.npmjs.com/package/mustache), as well as [Markdown-it](https://www.npmjs.com/package/markdown-it) for markdown to html conversion (with syntax highlighting via [highlight.js](https://www.npmjs.com/package/highlight.js)).
 
-For development, the built site uses [Express](https://www.npmjs.com/package/express) to serve the site to the user at `localhost:3000` for design/testing purposes. The files are watched for changes and the site is rebuilt and server is restarted using [Nodemon](https://www.npmjs.com/package/nodemon).
+For development, the built site uses [Express](https://www.npmjs.com/package/express) to serve the site to the user at `localhost:3000` for design/testing purposes. The files are watched for changes and the site is rebuilt using [Nodemon](https://www.npmjs.com/package/nodemon).
 
 _ATTN: This project is a work in progress as an exercise for myself to get more familiar with NodeJs and working with the file system._
 
 ## How to use
-To use InGen, first install [NodeJs](https://nodejs.org/en/) on your own machine.
 
-Next, download and unzip the current release here: [Ingen v1.0](https://github.com/jordanvidrine/InGen/releases/tag/v1.0)
+There are two ways to use InGen:
 
-Once you have unzipped the folder, navigate to the folder using the NodeJs command prompt. Once in the folder run `npm install`. This will install the dependencies needed for InGen to function properly.
+**1. As a starter** — clone this repo, run `npm install`, and edit the `content/` and `templates/` directories directly.
 
-Next create an `.md` file in the `content` directory. For the site to work properly it needs one `index.md`. Other `.md` files can be created as well.
+**2. As a dependency of your own site repo** — your repo owns `content/` and `templates/`, and InGen is installed as the build tool:
 
-In that markdown file use the following structure for the 'head' of the document, also called front matter. Below the front matter, feel free to create any markdown specific content you wish. Front Matter MUST exist for build to work properly.
+```
+npm install github:jordanvidrine/InGen
+```
+
+```json
+{
+  "scripts": {
+    "build": "ingen build",
+    "start": "ingen serve",
+    "watch": "ingen watch"
+  }
+}
+```
+
+To pull in a newer version of InGen later, run `npm update ingen`.
+
+## Commands
+
+All commands run against the current working directory — they expect a `content/` and `templates/` folder in the directory you run them from.
+
+| Command | What it does |
+|---|---|
+| `ingen build` | Builds the site from `content/` into `_site/` |
+| `ingen serve` | Serves `_site/` at `localhost:3000` (set `PORT` to override) |
+| `ingen watch` | Rebuilds whenever files in `content/` or `templates/` change |
+
+(In this repo, the same commands are available as `npm run build`, `npm run serve`, and `npm run watch`.)
+
+## Pages
+
+Create `.md` files in the root of the `content` directory. For the site to work properly it needs one `index.md`. Other `.md` files can be created as well.
+
+In each markdown file use the following structure for the 'head' of the document, also called front matter. Below the front matter, feel free to create any markdown specific content you wish. Front Matter MUST exist for build to work properly.
 ```markdown
 ---
 title: My First Ingen Page
@@ -25,43 +56,39 @@ template: base
 # My First InGen Page
 Welcome to my first page created with Jordan Vidrine's InGen static site generator!
 ```
-The title can be anything you wish as long it is a single line of text as above.
 
-The style and template MUST correspond to an actual named style sheet from the `content/assets/css` folder and an actual named `.html` file in the `templates` directory. In this case `content/assets/css/splendor.css` and `templates/base.html`
+The style and template MUST correspond to an actual named style sheet from the `content/assets/css` folder and an actual named `.html` file in the `templates` directory. In this case `content/assets/css/splendor.css` and `templates/base.html`.
 
-This setup will allow the markdown content from your `index.md` file to be converted into HTML and rendered using a templating engine called Mustache. Please read the [Mustache docs](https://mustache.github.io/) to familiarize yourself with the correct syntax.
+Markdown content is rendered with Mustache templating. Please read the [Mustache docs](https://mustache.github.io/) to familiarize yourself with the correct syntax.
 
-The `base.html` file comes loaded into the downloaded folder. Inside is this:
-```HTML
-<!DOCTYPE html>
-<html lang="en" dir="ltr">
-  <head>
-    <meta charset="utf-8">
-    <title>{{title}}</title>
-    <link rel="stylesheet" href='{{style}}'>
-  </head>
-  <body>
-    {{content}}
-  </body>
-</html>
-```
+### Page front matter options
 
-What this will render is the `Title` specified in `index.md` as well as all of the content under the front matter.
+| Option | What it does |
+|---|---|
+| `title` | Page title, available as `{{title}}` in templates |
+| `style` | Stylesheet name from `content/assets/css` (default: `splendor`) |
+| `template` | Template name from `templates/` (default: `base`) |
+| `folder` | `folder: true` saves the page as `<name>/index.html` instead of `<name>.html`, giving it a clean `/<name>` url |
+| `blog` | `blog: true` exposes the blog posts collection to the template as `{{#posts}}` |
+| `maxPosts` | Limits how many posts a `blog: true` page receives |
+| `work` | `work: true` exposes the work posts collection as `{{#workItems}}` |
+| `maxWorkPosts` | Limits how many work posts a `work: true` page receives (falls back to `maxPosts`) |
 
-Now that this is complete, open up the NodeJs command prompt, navigate to the InGen directory, and run `npm run build`. If the script properly ran, your terminal should look like this: You will now also have a `_site` directory in your InGen folder.
+## Collections (all optional)
 
-![npm run build](/readme-assets/runbuild.PNG)
+These directories are all optional — if one doesn't exist, the build simply skips it.
 
-If everything worked properly, navigate to `localhost:3000` and you should see this:
+- **`content/posts/`** — blog posts, named like `8-1-2019-My-Post-Title.md`. Each post is rendered with `templates/post.html` and saved to `_site/blog/<year>/<month>/<Title>.html`. Posts are listed newest-first on any `blog: true` page. Post data available in templates includes `{{data.title}}`, `{{data.href}}`, `{{data.formattedDate}}`, `{{data.isoDate}}`, `{{data.description}}` (auto-generated from an excerpt if not provided), and `{{data.cover}}`. Put `<--read more-->` in a post to mark where its excerpt ends.
+- **`content/work-posts/`** — portfolio/work entries. Each is rendered with `templates/work-post.html` and saved to `_site/work/<Title>.html`.
+- **`content/sections/`** — reusable chunks of markdown, available to any page template as `{{sections.<filename>}}`.
+- **`templates/partials/`** — Mustache partials, usable in any template as `{{> partialName}}`.
+- **`content/assets/`** — copied as-is to `_site/assets/`.
 
-![first build](/readme-assets/firstBuild.PNG)
-
-_**More Documentation to come soon**_
-
-I will explain how to use `.md` files created in `content/posts` in tandem with Mustache templating to render a blog page.
+Code blocks in markdown are automatically syntax-highlighted with highlight.js (add a highlight.js theme stylesheet to your css to style them).
 
 #### TODOS
 - **Implement pagination on blog/index.html**
+- (DONE!) Ship InGen as an installable CLI (`ingen build|serve|watch`) so site repos can depend on it instead of copying it
 - (DONE!) Implement build to save MD post files to their respective location inside of site
   - example: /site/posts/8/8-1-19-Blog-Post-Title.html
 - (DONE!) Implement dev server to dynamically watch file edits
