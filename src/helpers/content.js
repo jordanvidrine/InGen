@@ -292,8 +292,8 @@ async function getworkPosts() {
 }
 
 // links are entries that point somewhere else (an external site, a project
-// living outside of the blog) - they are listed on pages but never rendered to
-// a page of their own
+// living outside of the blog). They are listed on pages, and when the site has
+// a templates/link.html each one also gets a page of its own
 async function getLinks() {
   let linksContent = [];
 
@@ -353,9 +353,46 @@ async function getLinks() {
         linkData.cover = linkData.cover.replace(/^(\.\.\/)+/, "/");
       }
 
-      linkData = { ...linkData, formattedDate };
+      let isoDate = dayjs(linkData.date).format("YYYY-MM-DDTHH:mm:ss[Z]");
 
-      linksContent.push({ content: linkContent, data: linkData });
+      // If no description provided, create one from content excerpt
+      if (!linkData.description) {
+        linkData.description = createSafeExcerpt(linkContent)
+          .replace(/<[^>]*>/g, "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .substring(0, 160);
+      }
+
+      linkData = { ...linkData, formattedDate, isoDate };
+
+      // with a link template each link gets its own page - `href` then points
+      // to that page, and `link` keeps the original destination
+      if (fs.existsSync("./templates/link.html")) {
+        // Create URL-safe version of title by removing/replacing special characters
+        let title = linkData.title
+          .replace(/[^\w\s-]/g, "") // Remove all special characters except word chars, spaces, hyphens
+          .replace(/\s+/g, "-") // Replace spaces with hyphens
+          .replace(/-+/g, "-") // Replace multiple hyphens with single hyphen
+          .replace(/^-|-$/g, ""); // Remove leading/trailing hyphens
+
+        linkData = {
+          ...linkData,
+          link: linkData.href,
+          fileName: `./_site/links/${title}.html`,
+          href: `/links/${title}.html`,
+          slug: title,
+        };
+      }
+
+      linksContent.push({
+        content: createSafeExcerpt(linkContent),
+        fullContent: linkContent.replace(
+          /(\n?\r?)(&lt;--read more--&gt;\n?\r?)(\n?\r?)*/g,
+          "",
+        ),
+        data: linkData,
+      });
     }
   } catch (e) {
     console.log(e);
