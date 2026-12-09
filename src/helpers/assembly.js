@@ -7,17 +7,17 @@ const {
   getPageContent,
   getPosts,
   getworkPosts,
-  getLinks,
+  getDiscovery,
   getPartials,
 } = require("./content");
 Mustache.escape = function (text) {
   return text;
 };
 
-// merges posts, work posts, and links into one list sorted newest-first
+// merges posts, work posts, and discovery items into one list sorted newest-first
 // each item gets a `data.type` to label where it came from, and a
 // `data.feedDate` holding the date text to show for it
-function buildFeed(posts, workPosts, links) {
+function buildFeed(posts, workPosts, discovery) {
   let tag = (items, type) =>
     items.map((item) => ({
       ...item,
@@ -31,7 +31,7 @@ function buildFeed(posts, workPosts, links) {
   return [
     ...tag(posts, "Blog"),
     ...tag(workPosts, "Work"),
-    ...tag(links, "Link"),
+    ...tag(discovery, "Discovery"),
   ].sort((a, b) => dayjs(b.data.date).valueOf() - dayjs(a.data.date).valueOf());
 }
 
@@ -39,7 +39,7 @@ async function assemblePages(filesToRender) {
   let sections = await getSectionContent();
   let posts = await getPosts();
   let workPosts = await getworkPosts();
-  let links = await getLinks();
+  let discovery = await getDiscovery();
   let partials = await getPartials();
 
   let pagesArray = [];
@@ -72,16 +72,18 @@ async function assemblePages(filesToRender) {
         : workPosts;
     }
 
-    // Add links if links option is true
-    if (page.options.links) {
-      let maxLinks = page.options.maxLinks;
-      view.links = maxLinks ? Array.from(links).splice(0, maxLinks) : links;
+    // Add discovery items if discovery option is true
+    if (page.options.discovery) {
+      let maxDiscovery = page.options.maxDiscovery;
+      view.discovery = maxDiscovery
+        ? Array.from(discovery).splice(0, maxDiscovery)
+        : discovery;
     }
 
     // Add the combined feed if feed option is true
     if (page.options.feed) {
       let maxFeedItems = page.options.maxFeedItems;
-      let feed = buildFeed(posts, workPosts, links);
+      let feed = buildFeed(posts, workPosts, discovery);
       view.feed = maxFeedItems ? feed.splice(0, maxFeedItems) : feed;
     }
 
@@ -145,26 +147,26 @@ async function saveworkPosts() {
   }
 }
 
-async function saveLinks() {
-  // link pages are optional - links only get a page of their own when the
-  // site has a templates/link.html
-  if (!fs.existsSync("./templates/link.html")) return;
+async function saveDiscovery() {
+  // discovery pages are optional - items only get a page of their own when
+  // the site has a templates/discovery.html
+  if (!fs.existsSync("./templates/discovery.html")) return;
 
-  let links = await getLinks();
-  if (!links.length) return;
+  let discovery = await getDiscovery();
+  if (!discovery.length) return;
 
-  let template = await fs.readFileSync("./templates/link.html", "utf8");
+  let template = await fs.readFileSync("./templates/discovery.html", "utf8");
   let partials = await getPartials();
 
-  for (link of links) {
+  for (item of discovery) {
     let output = Mustache.render(
       template,
-      { content: link.fullContent, data: link.data },
+      { content: item.fullContent, data: item.data },
       partials,
     );
-    await fs.outputFile(link.data.fileName, output, { flag: "w+" });
-    console.log(`link saved to ${link.data.fileName}`);
+    await fs.outputFile(item.data.fileName, output, { flag: "w+" });
+    console.log(`discovery page saved to ${item.data.fileName}`);
   }
 }
 
-module.exports = { assemblePages, savePosts, saveworkPosts, saveLinks };
+module.exports = { assemblePages, savePosts, saveworkPosts, saveDiscovery };

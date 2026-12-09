@@ -291,29 +291,29 @@ async function getworkPosts() {
   return workContent;
 }
 
-// links are entries that point somewhere else (an external site, a project
-// living outside of the blog). They are listed on pages, and when the site has
-// a templates/link.html each one also gets a page of its own
-async function getLinks() {
-  let linksContent = [];
+// discovery items are entries that point somewhere else (an external site, a
+// project living outside of the blog). They are listed on pages, and when the
+// site has a templates/discovery.html each one also gets a page of its own
+async function getDiscovery() {
+  let discoveryContent = [];
 
-  // links are optional - a site without a content/links directory still builds
-  if (!fs.existsSync("./content/links")) return linksContent;
+  // discovery items are optional - a site without a content/discovery directory still builds
+  if (!fs.existsSync("./content/discovery")) return discoveryContent;
 
   try {
-    let links = await fs.readdirSync("./content/links").reverse();
+    let items = await fs.readdirSync("./content/discovery").reverse();
 
-    for (let link of links) {
+    for (let file of items) {
       // only read files ending in .md
-      if (!/(.md)$/.test(link)) continue;
+      if (!/(.md)$/.test(file)) continue;
 
-      let linkContent = await fs.readFileSync(`./content/links/${link}`, "utf8");
+      let itemContent = await fs.readFileSync(`./content/discovery/${file}`, "utf8");
 
       // parse options and store to an object
-      let dataArray = linkContent
+      let dataArray = itemContent
         .split("\n")
         .map((line) => line.replace("\r", ""));
-      let linkData = {};
+      let itemData = {};
 
       // Find only the first two occurrences of "---" for front matter
       let firstDelimiter = dataArray.indexOf("---");
@@ -333,71 +333,71 @@ async function getLinks() {
               let value = data.slice(data.indexOf(":") + 1).trim();
               // Remove surrounding quotes if present
               value = value.replace(/^["']|["']$/g, "");
-              linkData[camelKey] = value;
+              itemData[camelKey] = value;
             }
           });
       }
       // removing front matter from content - only remove the first front matter block
       let frontMatterRegex = /^---\r?\n[\s\S]*?\n---\r?\n/;
-      linkContent = linkContent.replace(frontMatterRegex, "");
+      itemContent = itemContent.replace(frontMatterRegex, "");
       // render to html
-      linkContent = md.render(linkContent);
+      itemContent = md.render(itemContent);
 
       let formattedDate =
-        dayjs(linkData.date).year() < dayjs().year()
-          ? dayjs(linkData.date).format("MMMM D, YYYY")
-          : dayjs(linkData.date).format("MMM D");
+        dayjs(itemData.date).year() < dayjs().year()
+          ? dayjs(itemData.date).format("MMMM D, YYYY")
+          : dayjs(itemData.date).format("MMM D");
 
       // Normalize cover path for absolute URLs (remove relative path indicators)
-      if (linkData.cover) {
-        linkData.cover = linkData.cover.replace(/^(\.\.\/)+/, "/");
+      if (itemData.cover) {
+        itemData.cover = itemData.cover.replace(/^(\.\.\/)+/, "/");
       }
 
-      let isoDate = dayjs(linkData.date).format("YYYY-MM-DDTHH:mm:ss[Z]");
+      let isoDate = dayjs(itemData.date).format("YYYY-MM-DDTHH:mm:ss[Z]");
 
       // If no description provided, create one from content excerpt
-      if (!linkData.description) {
-        linkData.description = createSafeExcerpt(linkContent)
+      if (!itemData.description) {
+        itemData.description = createSafeExcerpt(itemContent)
           .replace(/<[^>]*>/g, "")
           .replace(/\s+/g, " ")
           .trim()
           .substring(0, 160);
       }
 
-      linkData = { ...linkData, formattedDate, isoDate };
+      itemData = { ...itemData, formattedDate, isoDate };
 
-      // with a link template each link gets its own page - `href` then points
+      // with a discovery template each item gets its own page - `href` then points
       // to that page, and `link` keeps the original destination
-      if (fs.existsSync("./templates/link.html")) {
+      if (fs.existsSync("./templates/discovery.html")) {
         // Create URL-safe version of title by removing/replacing special characters
-        let title = linkData.title
+        let title = itemData.title
           .replace(/[^\w\s-]/g, "") // Remove all special characters except word chars, spaces, hyphens
           .replace(/\s+/g, "-") // Replace spaces with hyphens
           .replace(/-+/g, "-") // Replace multiple hyphens with single hyphen
           .replace(/^-|-$/g, ""); // Remove leading/trailing hyphens
 
-        linkData = {
-          ...linkData,
-          link: linkData.href,
-          fileName: `./_site/links/${title}.html`,
-          href: `/links/${title}.html`,
+        itemData = {
+          ...itemData,
+          link: itemData.href,
+          fileName: `./_site/discovery/${title}.html`,
+          href: `/discovery/${title}.html`,
           slug: title,
         };
       }
 
-      linksContent.push({
-        content: createSafeExcerpt(linkContent),
-        fullContent: linkContent.replace(
+      discoveryContent.push({
+        content: createSafeExcerpt(itemContent),
+        fullContent: itemContent.replace(
           /(\n?\r?)(&lt;--read more--&gt;\n?\r?)(\n?\r?)*/g,
           "",
         ),
-        data: linkData,
+        data: itemData,
       });
     }
   } catch (e) {
     console.log(e);
   }
-  return linksContent;
+  return discoveryContent;
 }
 
 async function getPageContent(path) {
@@ -459,6 +459,6 @@ module.exports = {
   getPageContent,
   getPosts,
   getworkPosts,
-  getLinks,
+  getDiscovery,
   getPartials,
 };
