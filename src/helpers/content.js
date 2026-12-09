@@ -291,23 +291,79 @@ async function getworkPosts() {
   return workContent;
 }
 
-// discovery items are entries that point somewhere else (an external site, a
-// project living outside of the blog). They are listed on pages, and when the
-// site has a templates/discovery.html each one also gets a page of its own
-async function getDiscovery() {
-  let discoveryContent = [];
+// folders in ./content that InGen already gives a meaning to, or whose name
+// would clash with a page option - these are never treated as custom collections
+const RESERVED_FOLDERS = [
+  "assets",
+  "posts",
+  "work-posts",
+  "sections",
+  "blog",
+  "work",
+  "feed",
+  "title",
+  "content",
+  "style",
+  "template",
+  "folder",
+];
 
-  // discovery items are optional - a site without a content/discovery directory still builds
-  if (!fs.existsSync("./content/discovery")) return discoveryContent;
+// any other folder in ./content is a custom collection named after the folder.
+// Returns one entry per collection:
+//   folder - the folder name, e.g. "side-projects"
+//   key    - its page option and template section, e.g. "sideProjects"
+//   maxKey - the page option that limits it, e.g. "maxSideProjects"
+//   label  - the default `type` of its items in the feed, e.g. "Side Projects"
+//   items  - the collection's entries, newest file first
+async function getCollections() {
+  let collections = [];
+
+  if (!fs.existsSync("./content")) return collections;
+
+  let folders = fs
+    .readdirSync("./content", { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter(
+      (name) => !name.startsWith(".") && !RESERVED_FOLDERS.includes(name),
+    );
+
+  for (let folder of folders) {
+    let key = folder.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+
+    collections.push({
+      folder,
+      key,
+      maxKey: `max${key[0].toUpperCase()}${key.slice(1)}`,
+      label: folder
+        .split("-")
+        .map((word) => word[0].toUpperCase() + word.slice(1))
+        .join(" "),
+      items: await getCollectionItems(folder),
+    });
+  }
+
+  return collections;
+}
+
+// reads the entries of one custom collection. They are listed on pages, and
+// when the site has a templates/<folder>.html each one also gets a page of its
+// own
+async function getCollectionItems(folder) {
+  let collectionContent = [];
+  let hasTemplate = fs.existsSync(`./templates/${folder}.html`);
 
   try {
-    let items = await fs.readdirSync("./content/discovery").reverse();
+    let items = await fs.readdirSync(`./content/${folder}`).reverse();
 
     for (let file of items) {
       // only read files ending in .md
       if (!/(.md)$/.test(file)) continue;
 
-      let itemContent = await fs.readFileSync(`./content/discovery/${file}`, "utf8");
+      let itemContent = await fs.readFileSync(
+        `./content/${folder}/${file}`,
+        "utf8",
+      );
 
       // parse options and store to an object
       let dataArray = itemContent
@@ -366,9 +422,9 @@ async function getDiscovery() {
 
       itemData = { ...itemData, formattedDate, isoDate };
 
-      // with a discovery template each item gets its own page - `href` then points
-      // to that page, and `link` keeps the original destination
-      if (fs.existsSync("./templates/discovery.html")) {
+      // with a template each item gets its own page - `href` then points to
+      // that page, and `link` keeps the original destination
+      if (hasTemplate) {
         // Create URL-safe version of title by removing/replacing special characters
         let title = itemData.title
           .replace(/[^\w\s-]/g, "") // Remove all special characters except word chars, spaces, hyphens
@@ -379,13 +435,13 @@ async function getDiscovery() {
         itemData = {
           ...itemData,
           link: itemData.href,
-          fileName: `./_site/discovery/${title}.html`,
-          href: `/discovery/${title}.html`,
+          fileName: `./_site/${folder}/${title}.html`,
+          href: `/${folder}/${title}.html`,
           slug: title,
         };
       }
 
-      discoveryContent.push({
+      collectionContent.push({
         content: createSafeExcerpt(itemContent),
         fullContent: itemContent.replace(
           /(\n?\r?)(&lt;--read more--&gt;\n?\r?)(\n?\r?)*/g,
@@ -397,7 +453,7 @@ async function getDiscovery() {
   } catch (e) {
     console.log(e);
   }
-  return discoveryContent;
+  return collectionContent;
 }
 
 async function getPageContent(path) {
@@ -459,6 +515,6 @@ module.exports = {
   getPageContent,
   getPosts,
   getworkPosts,
-  getDiscovery,
+  getCollections,
   getPartials,
 };

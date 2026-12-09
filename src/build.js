@@ -7,7 +7,7 @@ const {
   assemblePages,
   savePosts,
   saveworkPosts,
-  saveDiscovery,
+  saveCollections,
 } = require("./helpers/assembly");
 
 // resets the character escaping to not escape any chars
@@ -46,8 +46,8 @@ async function build(dirPath = "./content") {
     // save work posts to the _site/work folder in corresponding locations
     await saveworkPosts();
 
-    // save discovery pages to the _site/discovery folder, if the site has a discovery template
-    await saveDiscovery();
+    // save custom collection pages to _site/<folder>, for collections that have a template
+    await saveCollections();
   } catch (e) {
     console.log(e);
   }
