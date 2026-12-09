@@ -7,17 +7,17 @@ const {
   getPageContent,
   getPosts,
   getworkPosts,
-  getDiscovery,
+  getCollections,
   getPartials,
 } = require("./content");
 Mustache.escape = function (text) {
   return text;
 };
 
-// merges posts, work posts, and discovery items into one list sorted newest-first
-// each item gets a `data.type` to label where it came from, and a
-// `data.feedDate` holding the date text to show for it
-function buildFeed(posts, workPosts, discovery) {
+// merges posts, work posts, and every custom collection into one list sorted
+// newest-first. Each item gets a `data.type` to label where it came from, and
+// a `data.feedDate` holding the date text to show for it
+function buildFeed(posts, workPosts, collections) {
   let tag = (items, type) =>
     items.map((item) => ({
       ...item,
@@ -31,7 +31,9 @@ function buildFeed(posts, workPosts, discovery) {
   return [
     ...tag(posts, "Blog"),
     ...tag(workPosts, "Work"),
-    ...tag(discovery, "Discovery"),
+    ...collections.flatMap((collection) =>
+      tag(collection.items, collection.label),
+    ),
   ].sort((a, b) => dayjs(b.data.date).valueOf() - dayjs(a.data.date).valueOf());
 }
 
@@ -39,7 +41,7 @@ async function assemblePages(filesToRender) {
   let sections = await getSectionContent();
   let posts = await getPosts();
   let workPosts = await getworkPosts();
-  let discovery = await getDiscovery();
+  let collections = await getCollections();
   let partials = await getPartials();
 
   let pagesArray = [];
@@ -72,18 +74,19 @@ async function assemblePages(filesToRender) {
         : workPosts;
     }
 
-    // Add discovery items if discovery option is true
-    if (page.options.discovery) {
-      let maxDiscovery = page.options.maxDiscovery;
-      view.discovery = maxDiscovery
-        ? Array.from(discovery).splice(0, maxDiscovery)
-        : discovery;
+    // Add each custom collection whose option is true, e.g. `discovery: true`
+    for (let collection of collections) {
+      if (!page.options[collection.key]) continue;
+      let max = page.options[collection.maxKey];
+      view[collection.key] = max
+        ? Array.from(collection.items).splice(0, max)
+        : collection.items;
     }
 
     // Add the combined feed if feed option is true
     if (page.options.feed) {
       let maxFeedItems = page.options.maxFeedItems;
-      let feed = buildFeed(posts, workPosts, discovery);
+      let feed = buildFeed(posts, workPosts, collections);
       view.feed = maxFeedItems ? feed.splice(0, maxFeedItems) : feed;
     }
 
@@ -147,26 +150,28 @@ async function saveworkPosts() {
   }
 }
 
-async function saveDiscovery() {
-  // discovery pages are optional - items only get a page of their own when
-  // the site has a templates/discovery.html
-  if (!fs.existsSync("./templates/discovery.html")) return;
-
-  let discovery = await getDiscovery();
-  if (!discovery.length) return;
-
-  let template = await fs.readFileSync("./templates/discovery.html", "utf8");
+async function saveCollections() {
+  let collections = await getCollections();
   let partials = await getPartials();
 
-  for (item of discovery) {
-    let output = Mustache.render(
-      template,
-      { content: item.fullContent, data: item.data },
-      partials,
-    );
-    await fs.outputFile(item.data.fileName, output, { flag: "w+" });
-    console.log(`discovery page saved to ${item.data.fileName}`);
+  for (let collection of collections) {
+    // collection pages are optional - items only get a page of their own when
+    // the site has a templates/<folder>.html
+    let templatePath = `./templates/${collection.folder}.html`;
+    if (!fs.existsSync(templatePath)) continue;
+
+    let template = await fs.readFileSync(templatePath, "utf8");
+
+    for (let item of collection.items) {
+      let output = Mustache.render(
+        template,
+        { content: item.fullContent, data: item.data },
+        partials,
+      );
+      await fs.outputFile(item.data.fileName, output, { flag: "w+" });
+      console.log(`${collection.folder} page saved to ${item.data.fileName}`);
+    }
   }
 }
 
-module.exports = { assemblePages, savePosts, saveworkPosts, saveDiscovery };
+module.exports = { assemblePages, savePosts, saveworkPosts, saveCollections };
