@@ -291,6 +291,78 @@ async function getworkPosts() {
   return workContent;
 }
 
+// links are entries that point somewhere else (an external site, a project
+// living outside of the blog) - they are listed on pages but never rendered to
+// a page of their own
+async function getLinks() {
+  let linksContent = [];
+
+  // links are optional - a site without a content/links directory still builds
+  if (!fs.existsSync("./content/links")) return linksContent;
+
+  try {
+    let links = await fs.readdirSync("./content/links").reverse();
+
+    for (let link of links) {
+      // only read files ending in .md
+      if (!/(.md)$/.test(link)) continue;
+
+      let linkContent = await fs.readFileSync(`./content/links/${link}`, "utf8");
+
+      // parse options and store to an object
+      let dataArray = linkContent
+        .split("\n")
+        .map((line) => line.replace("\r", ""));
+      let linkData = {};
+
+      // Find only the first two occurrences of "---" for front matter
+      let firstDelimiter = dataArray.indexOf("---");
+      let secondDelimiter = dataArray.indexOf("---", firstDelimiter + 1);
+
+      if (firstDelimiter !== -1 && secondDelimiter !== -1) {
+        dataArray
+          .splice(firstDelimiter + 1, secondDelimiter - firstDelimiter - 1)
+          .forEach((data) => {
+            if (data.includes(":")) {
+              let key = data.split(":")[0];
+              // Convert hyphenated keys to camelCase for template access
+              let camelKey = key.replace(/-([a-z])/g, (g) =>
+                g[1].toUpperCase(),
+              );
+              // keep everything after the first ":" so urls stay intact
+              let value = data.slice(data.indexOf(":") + 1).trim();
+              // Remove surrounding quotes if present
+              value = value.replace(/^["']|["']$/g, "");
+              linkData[camelKey] = value;
+            }
+          });
+      }
+      // removing front matter from content - only remove the first front matter block
+      let frontMatterRegex = /^---\r?\n[\s\S]*?\n---\r?\n/;
+      linkContent = linkContent.replace(frontMatterRegex, "");
+      // render to html
+      linkContent = md.render(linkContent);
+
+      let formattedDate =
+        dayjs(linkData.date).year() < dayjs().year()
+          ? dayjs(linkData.date).format("MMMM D, YYYY")
+          : dayjs(linkData.date).format("MMM D");
+
+      // Normalize cover path for absolute URLs (remove relative path indicators)
+      if (linkData.cover) {
+        linkData.cover = linkData.cover.replace(/^(\.\.\/)+/, "/");
+      }
+
+      linkData = { ...linkData, formattedDate };
+
+      linksContent.push({ content: linkContent, data: linkData });
+    }
+  } catch (e) {
+    console.log(e);
+  }
+  return linksContent;
+}
+
 async function getPageContent(path) {
   let content = await fs.readFileSync(path, "utf8");
   // create array from page content to be able to parse options (strips whitespace)
@@ -350,5 +422,6 @@ module.exports = {
   getPageContent,
   getPosts,
   getworkPosts,
+  getLinks,
   getPartials,
 };
