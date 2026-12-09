@@ -73,6 +73,10 @@ Markdown content is rendered with Mustache templating. Please read the [Mustache
 | `maxPosts` | Limits how many posts a `blog: true` page receives |
 | `work` | `work: true` exposes the work posts collection as `{{#workItems}}` |
 | `maxWorkPosts` | Limits how many work posts a `work: true` page receives (falls back to `maxPosts`) |
+| `links` | `links: true` exposes the links collection as `{{#links}}` |
+| `maxLinks` | Limits how many links a `links: true` page receives |
+| `feed` | `feed: true` exposes posts, work posts, and links merged into one newest-first list as `{{#feed}}` |
+| `maxFeedItems` | Limits how many items a `feed: true` page receives |
 
 ## Collections (all optional)
 
@@ -80,9 +84,14 @@ These directories are all optional — if one doesn't exist, the build simply sk
 
 - **`content/posts/`** — blog posts, named like `8-1-2019-My-Post-Title.md`. Each post is rendered with `templates/post.html` and saved to `_site/blog/<year>/<month>/<Title>.html`. Posts are listed newest-first on any `blog: true` page. Post data available in templates includes `{{data.title}}`, `{{data.href}}`, `{{data.formattedDate}}`, `{{data.isoDate}}`, `{{data.description}}` (auto-generated from an excerpt if not provided), and `{{data.cover}}`. Put `<--read more-->` in a post to mark where its excerpt ends.
 - **`content/work-posts/`** — portfolio/work entries. Each is rendered with `templates/work-post.html` and saved to `_site/work/<Title>.html`.
+- **`content/links/`** — entries that point somewhere else (an external site, a project hosted outside the blog). They are listed on pages but never rendered to a page of their own. Front matter takes `title`, `date`, `href`, `cover`, `cover-alt`, and an optional `type`; the body is the description, available as `{{content}}`.
 - **`content/sections/`** — reusable chunks of markdown, available to any page template as `{{sections.<filename>}}`.
 - **`templates/partials/`** — Mustache partials, usable in any template as `{{> partialName}}`.
 - **`content/assets/`** — copied as-is to `_site/assets/`.
+
+### The combined feed
+
+A `feed: true` page receives `{{#feed}}` — blog posts, work posts, and links merged and sorted by their `date`, newest first. Each item has the same `{{content}}` and `{{data.*}}` it has in its own collection, plus `{{data.type}}` (`Blog`, `Work`, or the link's `type`, which defaults to `Link`) and `{{data.feedDate}}` (a work post's `timeline` if it has one, otherwise `formattedDate`).
 
 Code blocks in markdown are automatically syntax-highlighted with highlight.js (add a highlight.js theme stylesheet to your css to style them).
 

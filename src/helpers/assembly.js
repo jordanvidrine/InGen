@@ -1,21 +1,45 @@
 const Mustache = require("mustache");
 const fs = require("fs-extra");
+const dayjs = require("dayjs");
 
 const {
   getSectionContent,
   getPageContent,
   getPosts,
   getworkPosts,
+  getLinks,
   getPartials,
 } = require("./content");
 Mustache.escape = function (text) {
   return text;
 };
 
+// merges posts, work posts, and links into one list sorted newest-first
+// each item gets a `data.type` to label where it came from, and a
+// `data.feedDate` holding the date text to show for it
+function buildFeed(posts, workPosts, links) {
+  let tag = (items, type) =>
+    items.map((item) => ({
+      ...item,
+      data: {
+        ...item.data,
+        type: item.data.type || type,
+        feedDate: item.data.timeline || item.data.formattedDate,
+      },
+    }));
+
+  return [
+    ...tag(posts, "Blog"),
+    ...tag(workPosts, "Work"),
+    ...tag(links, "Link"),
+  ].sort((a, b) => dayjs(b.data.date).valueOf() - dayjs(a.data.date).valueOf());
+}
+
 async function assemblePages(filesToRender) {
   let sections = await getSectionContent();
   let posts = await getPosts();
   let workPosts = await getworkPosts();
+  let links = await getLinks();
   let partials = await getPartials();
 
   let pagesArray = [];
@@ -46,6 +70,19 @@ async function assemblePages(filesToRender) {
       view.workItems = maxWorkPosts
         ? Array.from(workPosts).splice(0, maxWorkPosts)
         : workPosts;
+    }
+
+    // Add links if links option is true
+    if (page.options.links) {
+      let maxLinks = page.options.maxLinks;
+      view.links = maxLinks ? Array.from(links).splice(0, maxLinks) : links;
+    }
+
+    // Add the combined feed if feed option is true
+    if (page.options.feed) {
+      let maxFeedItems = page.options.maxFeedItems;
+      let feed = buildFeed(posts, workPosts, links);
+      view.feed = maxFeedItems ? feed.splice(0, maxFeedItems) : feed;
     }
 
     let template = await fs.readFileSync(page.options.template, "utf8");
