@@ -145,4 +145,26 @@ async function saveworkPosts() {
   }
 }
 
-module.exports = { assemblePages, savePosts, saveworkPosts };
+async function saveLinks() {
+  // link pages are optional - links only get a page of their own when the
+  // site has a templates/link.html
+  if (!fs.existsSync("./templates/link.html")) return;
+
+  let links = await getLinks();
+  if (!links.length) return;
+
+  let template = await fs.readFileSync("./templates/link.html", "utf8");
+  let partials = await getPartials();
+
+  for (link of links) {
+    let output = Mustache.render(
+      template,
+      { content: link.fullContent, data: link.data },
+      partials,
+    );
+    await fs.outputFile(link.data.fileName, output, { flag: "w+" });
+    console.log(`link saved to ${link.data.fileName}`);
+  }
+}
+
+module.exports = { assemblePages, savePosts, saveworkPosts, saveLinks };
