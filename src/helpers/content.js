@@ -267,11 +267,34 @@ async function getworkPosts() {
       }
 
       let formattedDate = formatDate(postData.date);
+      let isoDate = dayjs(postData.date).format("YYYY-MM-DDTHH:mm:ss[Z]");
 
       let fileName = `./_site/work/${title}.html`;
       let href = `/work/${title}.html`;
 
-      postData = { ...postData, fileName, href, formattedDate, slug: title };
+      // If no description provided, create one from content excerpt
+      if (!postData.description) {
+        // Create safe excerpt that handles HTML properly for description fallback
+        let tempExcerpt = createSafeExcerpt(postContent);
+        // Remove HTML tags and truncate for meta description
+        postData.description = tempExcerpt
+          .replace(/<[^>]*>/g, "")
+          .substring(0, 160);
+      }
+
+      // Normalize cover path for absolute URLs (remove relative path indicators)
+      if (postData.cover) {
+        postData.cover = postData.cover.replace(/^(\.\.\/)+/, "/");
+      }
+
+      postData = {
+        ...postData,
+        fileName,
+        href,
+        formattedDate,
+        isoDate,
+        slug: title,
+      };
 
       // create safe excerpt that handles HTML properly
       shortenedContent = createSafeExcerpt(postContent);
